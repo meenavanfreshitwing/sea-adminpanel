@@ -5,6 +5,7 @@ import { deliveryBoyAPI } from '../api/deliveryBoy';
 import Sidebar from '../components/Sidebar';
 import { useAuth } from '../contexts/AuthContext';
 import { LogOut, Search } from 'lucide-react';
+import RefundModal, { RefundSummary, refundableAmount } from '../components/RefundModal';
 import { FaSyncAlt, FaTag, FaTruck, FaMapMarkerAlt, FaPhone, FaUser, FaBox, FaCheck, FaSquare } from 'react-icons/fa';
 
 const OrdersPage = () => {
@@ -22,6 +23,7 @@ const OrdersPage = () => {
   const [refundLoading, setRefundLoading] = useState(false);
   const [refundStatus, setRefundStatus] = useState({});
   const [activeRefundOrderId, setActiveRefundOrderId] = useState(null);
+  const [refundModalOrder, setRefundModalOrder] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState({});
   const [assigningOrderId, setAssigningOrderId] = useState(null);
   const [userRole, setUserRole] = useState('');
@@ -447,26 +449,26 @@ const OrdersPage = () => {
     return <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap ${c.color}`}>{c.label}</span>;
   };
 
-  const isRefundable = (order) => order && order.orderStatus === 'cancelled' && order.paymentStatus === 'completed' && order.refundStatus !== 'completed';
+  // Any online-paid order with money left to refund (cancelled paid orders are refunded
+  // automatically; this is for partial refunds and retrying a failed automatic refund)
+  const isRefundable = (order) => refundableAmount(order) > 0;
 
-  const processRefund = async (order) => {
-    if (!order || !isRefundable(order)) { alert('This order cannot be refunded'); return; }
-    const refundAmount = order.finalAmount || order.totalAmount || 0;
-    if (!confirm(`Refund ₹${refundAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}?`)) return;
+  // Called by RefundModal; throws on failure so the dialog shows the message
+  const processRefund = async (order, amount, reason) => {
+    setRefundLoading(true);
+    setActiveRefundOrderId(order._id);
     try {
-      setRefundLoading(true);
-      setActiveRefundOrderId(order._id);
-      const response = await ordersAPI.processRefund(order._id, { amount: refundAmount, reason: 'Customer requested refund' });
-      if (response.data.success) {
-        setOrders(prev => prev.map(o => o._id === order._id ? { ...o, paymentStatus: 'refunded', refundStatus: 'completed' } : o));
-        alert('✅ Refund processed');
-        setTimeout(() => fetchOrders(), 1500);
-      }
-    } catch (error) {
-      alert(`❌ Refund failed: ${error.response?.data?.message || error.message}`);
+      const response = await ordersAPI.processRefund(order._id, { amount, reason });
+      const d = response.data;
+      setOrders(prev => prev.map(o => (o._id === order._id
+        ? { ...o, paymentStatus: d.paymentStatus, refundStatus: d.refundStatus, refundedAmount: d.refundedAmount, refunds: d.refunds ?? o.refunds }
+        : o)));
+      setRefundModalOrder(null);
+      setError(`✅ Refund of ₹${amount} started for order #${order.orderId}. The customer was emailed.`);
+      setTimeout(() => fetchOrders(), 1500);
     } finally {
       setRefundLoading(false);
-      setTimeout(() => setActiveRefundOrderId(null), 2000);
+      setActiveRefundOrderId(null);
     }
   };
 
@@ -857,6 +859,8 @@ const OrdersPage = () => {
                   </div>
                 </div>
 
+                <RefundSummary order={order} />
+
                 {userRole === 'admin' && (
                   <div className="grid grid-cols-2 gap-2">
                     <div className="min-w-0">
@@ -901,9 +905,9 @@ const OrdersPage = () => {
                   🗑️ Delete
                 </button>
               )}
-              {isRefundableOrder && (
+              {isRefundableOrder && userRole === 'admin' && (
                 <button
-                  onClick={() => processRefund(order)}
+                  onClick={() => setRefundModalOrder(order)}
                   disabled={refundLoading && activeRefundOrderId === order._id}
                   className="flex-1 min-w-[100px] bg-green-500 hover:bg-green-600 text-white px-3 py-2 rounded-lg text-[11px] sm:text-xs font-medium transition-colors disabled:opacity-50"
                 >
@@ -1630,6 +1634,15 @@ const OrdersPage = () => {
         onConfirm={() => handleDeleteOrder(deleteModal.orderId, deleteModal.orderNumber)}
         orderNumber={deleteModal.orderNumber}
       />
+
+      {refundModalOrder && (
+        <RefundModal
+          key={refundModalOrder._id}
+          order={refundModalOrder}
+          onClose={() => setRefundModalOrder(null)}
+          onRefund={processRefund}
+        />
+      )}
     </div>
   );
 };
