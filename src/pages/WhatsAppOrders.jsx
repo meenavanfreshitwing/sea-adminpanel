@@ -58,6 +58,7 @@ const WhatsAppOrders = () => {
   const [payment, setPayment] = useState('cod');
   const [adminNote, setAdminNote] = useState('');
   const [sendConfirmation, setSendConfirmation] = useState(true);
+  const [waiveDeliveryCharge, setWaiveDeliveryCharge] = useState(false);
 
   // ---------- status ----------
   const [lookup, setLookup] = useState(null); // { found, orderCount }
@@ -109,6 +110,8 @@ const WhatsAppOrders = () => {
         setDeliverySlotId(o.deliverySlot?.slotId || '');
         setPayment(o.paymentMethod === 'manual' ? 'paid' : 'cod');
         setAdminNote(o.adminNote || '');
+        // An order saved with no delivery charge while one applies was waived by the admin
+        setWaiveDeliveryCharge(!(o.shippingFee > 0));
       })
       .catch(err => setError(errorText(err, 'Could not load the order')))
       .finally(() => setLoadingOrder(false));
@@ -143,8 +146,9 @@ const WhatsAppOrders = () => {
     deliverySlotId: deliverySlotId || undefined,
     payment,
     adminNote,
-    sendConfirmation
-  }), [phone, name, email, address, items, addonQty, deliveryDate, deliverySlotId, payment, adminNote, sendConfirmation]);
+    sendConfirmation,
+    waiveDeliveryCharge
+  }), [phone, name, email, address, items, addonQty, deliveryDate, deliverySlotId, payment, adminNote, sendConfirmation, waiveDeliveryCharge]);
 
   const readyForQuote = digits(phone, 10).length === 10 && name.trim() && address.street.trim().length >= 5 &&
     address.city.trim() && digits(address.postalCode, 6).length === 6 && items.length > 0 && deliveryDate;
@@ -198,7 +202,7 @@ const WhatsAppOrders = () => {
   const resetForm = () => {
     lookedUpPhone.current = '';
     setPhone(''); setName(''); setEmail(''); setAddress(EMPTY_ADDRESS); setItems([]); setAddonQty({});
-    setDeliveryDate(istDate(1)); setDeliverySlotId(''); setPayment('cod'); setAdminNote(''); setSendConfirmation(true);
+    setDeliveryDate(istDate(1)); setDeliverySlotId(''); setPayment('cod'); setAdminNote(''); setSendConfirmation(true); setWaiveDeliveryCharge(false);
     setLookup(null); setQuote(null); setQuoteError(''); setDone(null); setError('');
   };
 
@@ -384,6 +388,10 @@ const WhatsAppOrders = () => {
                       <input value={adminNote} onChange={e => setAdminNote(e.target.value)} maxLength={500} placeholder="e.g. Clean and cut into curry pieces" className={input} />
                     </Field>
                   </div>
+                  <label className="mt-3 flex items-center gap-2 text-sm text-gray-700">
+                    <input type="checkbox" checked={waiveDeliveryCharge} onChange={e => setWaiveDeliveryCharge(e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-green-600" />
+                    Free delivery for this order (no delivery charge)
+                  </label>
                   {!isEdit && (
                     <label className="mt-3 flex items-center gap-2 text-sm text-gray-700">
                       <input type="checkbox" checked={sendConfirmation} onChange={e => setSendConfirmation(e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-green-600" />
@@ -418,7 +426,9 @@ const WhatsAppOrders = () => {
                         </div>
                       ))}
                       {totals.taxAmount > 0 && <div className="flex justify-between text-gray-600"><span>Tax</span><span>{rupees(totals.taxAmount)}</span></div>}
-                      <div className="flex justify-between text-gray-600"><span>Delivery</span><span>FREE</span></div>
+                      <div className="flex justify-between text-gray-600">
+                        <span>Delivery</span><span>{totals.shippingFee > 0 ? rupees(totals.shippingFee) : 'FREE'}</span>
+                      </div>
                       <div className="mt-2 flex justify-between border-t pt-2 text-base font-bold text-gray-900">
                         <span>Total</span><span>{rupees(totals.finalAmount)}</span>
                       </div>

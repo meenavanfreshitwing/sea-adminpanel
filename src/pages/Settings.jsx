@@ -16,6 +16,7 @@ import {
   Phone,
   Mail,
   MapPin,
+  Truck,
   Link as LinkIcon
 } from 'lucide-react';
 import { FaSyncAlt } from 'react-icons/fa';
@@ -40,6 +41,8 @@ const Settings = () => {
     razorpayKeyId: '',
     razorpayKeySecret: '',
     cashOnDeliveryEnabled: true,
+    deliveryCharge: 0,
+    freeDeliveryAbove: 0,
     siteName: '',
     siteTitle: '',
     siteDescription: '',
@@ -247,7 +250,11 @@ const Settings = () => {
           razorpayKeySecret: settings.razorpayKeySecret,
         }),
         cashOnDeliveryEnabled: settings.cashOnDeliveryEnabled,
-        
+
+        // Delivery charge on every order (₹) and free-delivery amount (₹, 0 = never free)
+        deliveryCharge: Number(settings.deliveryCharge) || 0,
+        freeDeliveryAbove: Number(settings.freeDeliveryAbove) || 0,
+
         // Contact info
         contactNumber: settings.contactNumber,
         contactEmail: settings.contactEmail,
@@ -738,6 +745,53 @@ const Settings = () => {
                             <div className="w-10 h-5 sm:w-11 sm:h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 sm:after:h-5 sm:after:w-5 after:transition-all peer-checked:bg-[#ff0000]"></div>
                           </label>
                         </div>
+                      </div>
+
+                      {/* Delivery Charge Section */}
+                      <div className="bg-gray-50 rounded-lg p-4">
+                        <div className="flex items-center mb-4">
+                          <div className="w-10 h-10 bg-orange-500 rounded-lg flex items-center justify-center mr-3">
+                            <Truck size={20} className="text-white" />
+                          </div>
+                          <div>
+                            <h4 className="font-medium text-gray-900">Delivery Charge</h4>
+                            <p className="text-xs text-gray-500">Added to every order's bill (app, website and WhatsApp)</p>
+                          </div>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Delivery charge (₹)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              name="deliveryCharge"
+                              value={settings.deliveryCharge}
+                              onChange={handleInputChange}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ff0000] focus:border-transparent"
+                            />
+                            <p className="mt-1 text-xs text-gray-500">0 = free delivery for everyone</p>
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Free delivery for orders of (₹) or more</label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              name="freeDeliveryAbove"
+                              value={settings.freeDeliveryAbove}
+                              onChange={handleInputChange}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-[#ff0000] focus:border-transparent"
+                            />
+                            <p className="mt-1 text-xs text-gray-500">0 = always charge delivery</p>
+                          </div>
+                        </div>
+                        <p className="mt-3 rounded-md bg-white px-3 py-2 text-xs text-gray-700 border border-gray-200">
+                          {Number(settings.deliveryCharge) > 0
+                            ? `Customers pay ₹${Number(settings.deliveryCharge)} delivery${Number(settings.freeDeliveryAbove) > 0 ? `, free when the order is ₹${Number(settings.freeDeliveryAbove)} or more` : ' on every order'}.`
+                            : 'Delivery is free on every order.'}
+                          {' '}Orders already placed keep the charge they were placed with.
+                        </p>
                       </div>
 
                       {/* Contact Info Section */}
