@@ -26,6 +26,7 @@ const Reviews = lazy(() => import('./pages/Reviews'));
 const Locations = lazy(() => import('./pages/Locations'));
 const LocationPrices = lazy(() => import('./pages/LocationPrices'));
 const Addons = lazy(() => import('./pages/Addons'));
+const WhatsAppOrders = lazy(() => import('./pages/WhatsAppOrders'));
 
 // All admin-only pages
 const adminRoutes = [
@@ -40,6 +41,8 @@ const adminRoutes = [
   { path: '/location-prices', Page: LocationPrices },
   { path: '/addons', Page: Addons },
   { path: '/orders', Page: OrdersPage },
+  { path: '/whatsapp-orders', Page: WhatsAppOrders },
+  { path: '/whatsapp-orders/:id/edit', Page: WhatsAppOrders },
   { path: '/booking-calendar', Page: BookingCalendar },
   { path: '/delivery-summary', Page: DeliverySummary },
   { path: '/reviews', Page: Reviews },

@@ -6,6 +6,8 @@ import Sidebar from '../components/Sidebar';
 import { useAuth } from '../contexts/AuthContext';
 import { LogOut, Search } from 'lucide-react';
 import RefundModal, { RefundSummary, refundableAmount } from '../components/RefundModal';
+import { Link } from 'react-router-dom';
+import { ORDER_SOURCES, OrderSourceBadge, canEditWhatsAppOrder, sourceOf } from '../components/OrderSource';
 import { FaSyncAlt, FaTag, FaTruck, FaMapMarkerAlt, FaPhone, FaUser, FaBox, FaCheck, FaSquare } from 'react-icons/fa';
 
 const OrdersPage = () => {
@@ -51,6 +53,7 @@ const OrdersPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [selectedLocation, setSelectedLocation] = useState('all');
+  const [selectedSource, setSelectedSource] = useState('all');
 
   const statusOptions = [
     { value: 'all', label: 'All Status', icon: '📋' },
@@ -96,6 +99,7 @@ const OrdersPage = () => {
     let result = [...orders];
     if (selectedStatus !== 'all') result = result.filter(o => o.orderStatus === selectedStatus);
     if (selectedLocation !== 'all') result = result.filter(o => (o.locationName || '') === selectedLocation);
+    if (selectedSource !== 'all') result = result.filter(o => sourceOf(o) === selectedSource);
 
     if (searchTerm.trim() !== '') {
       const term = searchTerm.trim().toLowerCase();
@@ -130,7 +134,7 @@ const OrdersPage = () => {
     });
 
     setFilteredOrders(result);
-  }, [orders, sortOption, selectedStatus, selectedLocation, searchTerm]);
+  }, [orders, sortOption, selectedStatus, selectedLocation, selectedSource, searchTerm]);
 
   // Locations that appear in the loaded orders (orders before location pricing have none)
   const orderLocations = [...new Set(orders.map(o => o.locationName).filter(Boolean))].sort();
@@ -648,6 +652,7 @@ const OrdersPage = () => {
               <p className="text-[11px] sm:text-xs font-mono font-bold text-gray-800 truncate">
                 #{order.orderId || order._id?.slice(-8)}
               </p>
+              <div className="my-0.5"><OrderSourceBadge order={order} /></div>
               <p className="text-[10px] sm:text-[11px] text-gray-500 truncate">{formatDate(order.createdAt)}</p>
               {order.deliveryDate && (
                 <p className={`text-[10px] sm:text-[11px] font-semibold truncate ${order.bookingReview?.required ? 'text-amber-700' : 'text-green-700'}`}>
@@ -861,6 +866,15 @@ const OrdersPage = () => {
 
                 <RefundSummary order={order} />
 
+                {order.adminNote && (
+                  <p className="rounded-lg bg-green-50 px-3 py-2 text-[11px] text-green-900 border border-green-100">📝 {order.adminNote}</p>
+                )}
+                {order.editHistory?.length > 0 && (
+                  <p className="text-[10px] text-gray-500">
+                    ✏️ Edited {order.editHistory.length}× · last: {order.editHistory[order.editHistory.length - 1].summary}
+                  </p>
+                )}
+
                 {userRole === 'admin' && (
                   <div className="grid grid-cols-2 gap-2">
                     <div className="min-w-0">
@@ -904,6 +918,14 @@ const OrdersPage = () => {
                 >
                   🗑️ Delete
                 </button>
+              )}
+              {userRole === 'admin' && canEditWhatsAppOrder(order) && (
+                <Link
+                  to={`/whatsapp-orders/${order._id}/edit`}
+                  className="flex-1 min-w-[100px] bg-green-700 hover:bg-green-800 text-white px-3 py-2 rounded-lg text-[11px] sm:text-xs font-medium text-center transition-colors"
+                >
+                  ✏️ Edit
+                </Link>
               )}
               {isRefundableOrder && userRole === 'admin' && (
                 <button
@@ -1374,10 +1396,17 @@ const OrdersPage = () => {
 
   {/* Row 1: Title (full width) */}
   <div className="min-w-0">
-    <h2 className="text-lg sm:text-2xl font-bold text-gray-800 flex items-center gap-2">
-      <FaTag className="text-[#ff0000] flex-shrink-0" size={16} />
-      All Orders
-    </h2>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-lg sm:text-2xl font-bold text-gray-800 flex items-center gap-2">
+        <FaTag className="text-[#ff0000] flex-shrink-0" size={16} />
+        All Orders
+      </h2>
+      {userRole === 'admin' && (
+        <Link to="/whatsapp-orders" className="rounded-lg bg-green-600 px-3 py-1.5 text-xs sm:text-sm font-semibold text-white hover:bg-green-700">
+          💬 New WhatsApp order
+        </Link>
+      )}
+    </div>
     <p className="text-xs text-gray-500 mt-0.5">
       {filteredOrders.length} of {totalOrders} orders
       {selectedCount > 0 && (
@@ -1509,7 +1538,7 @@ const OrdersPage = () => {
           </div>
 
           <div className="bg-white rounded-xl p-3 shadow-sm border border-gray-200 mb-4">
-            <div className={`grid grid-cols-1 gap-2 sm:gap-3 ${orderLocations.length ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
+            <div className={`grid grid-cols-1 gap-2 sm:gap-3 sm:grid-cols-2 ${orderLocations.length ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
               <div className="relative sm:col-span-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                 <input
@@ -1526,6 +1555,17 @@ const OrdersPage = () => {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#ff0000] focus:border-transparent"
               >
                 {statusOptions.map(o => <option key={o.value} value={o.value}>{o.icon} {o.label}</option>)}
+              </select>
+              <select
+                value={selectedSource}
+                onChange={(e) => setSelectedSource(e.target.value)}
+                aria-label="Order source"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-[#ff0000] focus:border-transparent"
+              >
+                <option value="all">All sources</option>
+                {Object.entries(ORDER_SOURCES).map(([key, s]) => (
+                  <option key={key} value={key}>{s.icon} {s.label} orders</option>
+                ))}
               </select>
               {orderLocations.length > 0 && (
                 <select

@@ -28,7 +28,8 @@ import {
   Star,
   MapPin,
   IndianRupee,
-  CookingPot
+  CookingPot,
+  MessageCircle
 } from 'lucide-react';
 
 import { useAuth } from '../contexts/AuthContext';
@@ -88,6 +89,11 @@ const Sidebar = () => {
       path: '/orders',
       label: 'Orders',
       icon: ClipboardList
+    },
+    {
+      path: '/whatsapp-orders',
+      label: 'WhatsApp Orders',
+      icon: MessageCircle
     },
     {
       path: '/booking-calendar',
@@ -469,6 +475,9 @@ const Sidebar = () => {
 
                 const isActive =
                   location.pathname === item.path ||
+
+                  (item.path === '/whatsapp-orders' &&
+                    location.pathname.startsWith('/whatsapp-orders')) ||
 
                   (item.path === '/blogs' &&
                     location.pathname.startsWith('/blogs')) ||
